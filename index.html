@@ -1,0 +1,1702 @@
+<!doctype html>
+<!-- ==================================================================
+     Minecraft Plugin — ค้นหาและดาวน์โหลดปลั๊กอินเซิร์ฟเวอร์จาก Modrinth
+     เปิดไฟล์นี้ในเบราว์เซอร์ได้เลย (ต้องต่ออินเทอร์เน็ต)
+
+     สารบัญ (ค้นหาข้อความในวงเล็บเพื่อกระโดดไปส่วนนั้น)
+       [STYLE]       สีและหน้าตา          (แก้สีที่ [THEME])
+       [HTML]        โครงหน้าเว็บ
+       [CONFIG]      ค่าตั้งค่า
+       [DATA]        ประเภท หัวข้อ ตัวโหลด การเรียง   (เพิ่มหัวข้อที่นี่)
+       [HELPER]      ฟังก์ชันตัวช่วย
+       [STORAGE]     สิ่งที่จำไว้ในเบราว์เซอร์
+       [API]         เรียก Modrinth
+       [ROUTER]      สลับหน้า
+       [UI]          การ์ด ฟิลเตอร์ ข้อความสถานะ
+       [MARKDOWN]    แสดงคำอธิบายเต็มของปลั๊กอินอย่างปลอดภัย
+       [LIGHTBOX]    ดูรูปขนาดใหญ่
+       [DETAIL]      แผ่นรายละเอียด รูปภาพ และดาวน์โหลด
+       [VIEW]        หน้าวันนี้ / สำรวจ / ที่บันทึก
+       [BOOT]        เริ่มทำงาน
+     ================================================================== -->
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Minecraft Plugin — ปลั๊กอินเซิร์ฟเวอร์ Minecraft</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23111'/%3E%3Cpath d='M9 24L16 8l7 16M12 18.5h8' fill='none' stroke='%23fff' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Noto+Serif+Thai:wght@500;600&display=swap">
+
+<!-- [LIB] แปลง Markdown และกรองโค้ดอันตรายในคำอธิบายปลั๊กอิน (integrity = ตรวจว่าไฟล์ไม่ถูกแก้) -->
+<script defer src="https://cdn.jsdelivr.net/npm/marked@18.0.10/lib/marked.umd.js"
+  integrity="sha384-JD1I1oSYdjlw8850MjNFhpmRtgBZ97SjJYg9IJUE1RxR3DgG8oo4R43qLGMkd99t" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/dompurify@3.4.14/dist/purify.min.js"
+  integrity="sha384-46dPGH1XlTmj7bc50bqLjTdORXs/3EP2QpA/6EWbelYWOY9VGp+87RT61S3Mcslb" crossorigin="anonymous"></script>
+
+<!-- ============================== [STYLE] ============================== -->
+<style>
+/* ============================================================
+   [STYLE: tokens]
+   [หน้าที่]  ตัวแปรกลาง: สี ฟอนต์ ระยะห่าง  (เปลี่ยนธีมแก้ที่นี่)
+   ============================================================ */
+
+/* [THEME] โหมดสว่าง (ค่าเริ่มต้น) */
+:root {
+  --bg: #f4f3f0;
+  --surface: #ffffff;
+  --surface-2: #eae8e3;
+  --text: #141414;
+  --muted: #6a6862;
+  --line: #dedbd4;
+  --invert-bg: #111111;
+  --invert-text: #f7f6f3;
+  --invert-muted: #a9a7a1;
+
+  --font-body: 'IBM Plex Sans Thai', system-ui, sans-serif;
+  --font-title: 'Noto Serif Thai', Georgia, serif;
+
+  --radius: 20px;
+  --radius-small: 12px;
+  --gap: 12px;
+  --page-width: 960px;
+  --nav-height: 72px;
+}
+
+/* [THEME] โหมดมืด */
+:root[data-theme='dark'] {
+  --bg: #0b0b0b;
+  --surface: #161616;
+  --surface-2: #232323;
+  --text: #f1f0ec;
+  --muted: #98968f;
+  --line: #2b2b2b;
+  --invert-bg: #f1f0ec;
+  --invert-text: #111111;
+  --invert-muted: #55534e;
+  color-scheme: dark;
+}
+:root[data-theme='light'] { color-scheme: light; }
+
+/* ============================================================
+   [STYLE: base]
+   [หน้าที่]  รีเซ็ตและสไตล์พื้นฐานของแท็ก HTML
+   ============================================================ */
+
+/* [RESET] */
+*, *::before, *::after { box-sizing: border-box; }
+body, h1, h2, h3, p, ul { margin: 0; padding: 0; }
+ul { list-style: none; }
+img { display: block; max-width: 100%; }
+[hidden] { display: none !important; }
+
+/* [BASE] */
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 400 15px/1.6 var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2 { font-family: var(--font-title); font-weight: 600; line-height: 1.35; }
+h1 { font-size: clamp(26px, 5vw, 34px); }
+h2 { font-size: 19px; }
+h3 { font-size: 15px; font-weight: 600; line-height: 1.4; }
+a { color: inherit; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+#view:focus { outline: none; }
+
+/* [A11Y] ซ่อนจากสายตาแต่โปรแกรมอ่านหน้าจอยังอ่านได้ */
+.sr-only {
+  position: absolute; width: 1px; height: 1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+
+/* [A11Y] ปิดแอนิเมชันตามการตั้งค่าของผู้ใช้ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* ============================================================
+   [STYLE: layout]
+   [หน้าที่]  โครงหน้า: แถบบน พื้นที่เนื้อหา เมนูล่าง
+   ============================================================ */
+
+/* [UI] แถบบน */
+.topbar {
+  max-width: var(--page-width);
+  margin: 0 auto;
+  padding: 18px 16px 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.brand { font: 600 20px var(--font-title); text-decoration: none; letter-spacing: 0.04em; }
+.brand span { color: var(--muted); font-weight: 500; letter-spacing: 0; }
+
+/* [UI] พื้นที่เนื้อหา */
+#view {
+  max-width: var(--page-width);
+  margin: 0 auto;
+  padding: 12px 16px calc(var(--nav-height) + 48px);
+}
+.view { display: flex; flex-direction: column; gap: 28px; animation: rise 0.35s ease both; }
+.section { display: flex; flex-direction: column; gap: var(--gap); }
+.section:empty { display: none; } /* ไม่ให้กล่องว่างกินที่ */
+.section-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--gap); }
+.section-head a { color: var(--muted); font-size: 13px; }
+
+/* [UI] เมนูล่างแบบลอย */
+.nav {
+  position: fixed;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(360px, calc(100% - 32px));
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.14);
+  z-index: 10;
+}
+.nav a {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 7px 4px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 11px;
+  text-decoration: none;
+}
+.nav a[aria-current='page'] { background: var(--invert-bg); color: var(--invert-text); }
+
+/* [ANIMATION] */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ============================================================
+   [STYLE: components]
+   [หน้าที่]  ชิ้นส่วนที่ใช้ซ้ำ: ปุ่ม ชิป การ์ด ช่องกรอก ข้อความสถานะ
+   ============================================================ */
+
+/* [UI] ปุ่ม */
+.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 42px;
+  padding: 8px 20px;
+  border: 1px solid var(--invert-bg);
+  border-radius: 999px;
+  background: var(--invert-bg);
+  color: var(--invert-text);
+  font-weight: 500;
+  text-decoration: none;
+}
+.button.ghost { background: transparent; color: var(--text); border-color: var(--line); }
+.icon-button {
+  display: grid; place-items: center;
+  flex: none;
+  width: 40px; height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+}
+.icon-button[aria-pressed='true'] { background: var(--invert-bg); color: var(--invert-text); }
+.icon-button[aria-pressed='true'] svg { fill: currentColor; }
+.icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* [UI] ชิปตัวเลือก */
+.chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px; scrollbar-width: none; }
+.chip {
+  flex: none;
+  padding: 6px 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 13px;
+}
+.chip[aria-pressed='true'] { background: var(--invert-bg); color: var(--invert-text); border-color: var(--invert-bg); }
+.chip:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* [UI] ช่องค้นหาและตัวเลือก */
+.search {
+  width: 100%; min-height: 48px; padding: 10px 20px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--surface);
+}
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 12px; color: var(--muted); }
+.field select {
+  width: 100%; min-height: 42px; padding: 6px 12px;
+  border: 1px solid var(--line); border-radius: var(--radius-small);
+  background: var(--surface); color: var(--text); font-size: 14px;
+}
+.field select:disabled { opacity: 0.45; }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--gap); }
+
+/* [UI] การ์ดโปรเจกต์ */
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: var(--gap); }
+.card {
+  display: flex; flex-direction: column;
+  width: 100%; height: 100%; padding: 0; overflow: hidden;
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--surface); text-align: left;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.card:hover { transform: translateY(-2px); border-color: var(--muted); }
+.card-main { display: flex; gap: 12px; align-items: flex-start; padding: 14px 14px 0; }
+.card-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.card h3 { overflow-wrap: anywhere; }
+.author { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.card .summary { padding: 8px 14px 0; }
+.card .tags { padding: 10px 14px 0; }
+.card .meta { margin-top: auto; padding: 12px 14px 14px; }
+.summary {
+  color: var(--muted); font-size: 13px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; color: var(--muted); font-size: 12px; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.badge { padding: 1px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 11px; color: var(--text); }
+.thumb {
+  flex: none; width: 52px; height: 52px;
+  border-radius: var(--radius-small); background: var(--surface-2);
+  object-fit: cover; display: grid; place-items: center;
+  font: 600 20px var(--font-title); color: var(--muted);
+}
+
+/* [UI] ภาพปก (ถ้าปลั๊กอินไม่มีรูป ใช้ไอคอนบนพื้นสีประจำปลั๊กอิน) */
+.cover {
+  position: relative; display: grid; place-items: center; flex: none;
+  width: 100%; aspect-ratio: 16 / 9; overflow: hidden;
+  background: color-mix(in srgb, var(--tint, var(--surface-2)) 30%, var(--surface-2));
+}
+.cover > img:not(.thumb) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cover > .thumb { width: 72px; height: 72px; background-color: var(--surface); }
+
+/* [UI] ข้อความสถานะ: แจ้งเตือน ว่างเปล่า กำลังโหลด */
+.notice { padding: 10px 16px; border: 1px dashed var(--muted); border-radius: var(--radius-small); font-size: 13px; }
+.empty {
+  display: flex; flex-direction: column; align-items: center; gap: var(--gap);
+  padding: 48px 16px; text-align: center; color: var(--muted);
+}
+.cards > .skeleton { height: 300px; }
+.skeleton { height: 112px; border-radius: var(--radius); background: var(--surface-2); animation: pulse 1.2s ease infinite alternate; }
+@keyframes pulse { to { opacity: 0.45; } }
+
+/* ============================================================
+   [STYLE: views]
+   [หน้าที่]  สไตล์เฉพาะแต่ละหน้า
+   ============================================================ */
+
+/* [VIEW: HOME] หัวหน้า */
+.date { color: var(--muted); font-size: 13px; }
+
+/* [VIEW: HOME] การ์ดแนะนำประจำวัน (สีกลับด้าน) */
+.hero {
+  display: flex; flex-direction: column;
+  width: 100%; padding: 0; overflow: hidden;
+  border: 0; border-radius: 28px;
+  background: var(--invert-bg); color: var(--invert-text);
+  text-align: left;
+}
+.hero .cover { aspect-ratio: 21 / 9; min-height: 180px; max-height: 300px; }
+.hero-body { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 22px 24px 26px; }
+.hero .label, .hero p { color: var(--invert-muted); }
+.hero .label { font-size: 12px; }
+.hero-title { display: flex; align-items: center; gap: 14px; }
+.hero h2 { font-size: clamp(22px, 5vw, 30px); overflow-wrap: anywhere; }
+.hero .hero-action { padding: 6px 18px; border-radius: 999px; background: var(--invert-text); color: var(--invert-bg); font-weight: 500; font-size: 13px; }
+
+/* [VIEW: HOME] ตารางหัวข้อ */
+.topic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--gap); }
+.topic-card {
+  display: flex; flex-direction: column; justify-content: flex-end; gap: 4px;
+  min-height: 112px; padding: 14px;
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--surface); text-decoration: none;
+}
+.topic-card:hover { border-color: var(--text); }
+.topic-card span { color: var(--muted); font-size: 12px; line-height: 1.5; }
+
+/* [VIEW: BROWSE] แถบเลือกประเภท */
+.segments {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px;
+  padding: 4px; border-radius: 999px; background: var(--surface-2);
+}
+.segments button { min-width: 0; padding: 8px 2px; border: 0; border-radius: 999px; background: transparent; font-size: 13px; }
+.segments button[aria-pressed='true'] { background: var(--surface); font-weight: 600; }
+
+.filters { display: flex; flex-direction: column; gap: var(--gap); }
+.result-count { color: var(--muted); font-size: 13px; }
+.load-more { align-self: center; }
+
+/* ============================================================
+   [STYLE: sheet]
+   [หน้าที่]  แผ่นรายละเอียด (มือถือ: เลื่อนจากล่าง / จอใหญ่: ด้านขวา)
+   ============================================================ */
+
+.sheet {
+  position: fixed; inset: auto 0 0 0;
+  width: 100%; max-width: 100%; height: 90dvh; max-height: 90dvh;
+  margin: 0; padding: 0;
+  border: 0; border-radius: 28px 28px 0 0;
+  background: var(--bg); color: var(--text);
+}
+.sheet::backdrop { background: rgb(0 0 0 / 0.55); }
+.sheet[open] { animation: rise 0.25s ease both; }
+.sheet-inner { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+.sheet-cover { aspect-ratio: 16 / 9; max-height: 300px; }
+.sheet-content { display: flex; flex-direction: column; gap: 16px; padding: 18px 18px 48px; }
+.sheet-close { position: absolute; top: 12px; right: 12px; z-index: 3; box-shadow: 0 2px 10px rgb(0 0 0 / 0.25); }
+.sheet-head { display: flex; align-items: flex-start; gap: 14px; }
+.sheet-head > div { flex: 1; min-width: 0; }
+.sheet-head h2 { overflow-wrap: anywhere; }
+.sheet-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sheet-actions > .button { padding: 8px 16px; white-space: nowrap; }
+.sheet-actions > .primary { flex: 1; }
+.sheet-files, .panel { display: flex; flex-direction: column; gap: var(--gap); }
+.panel { gap: 18px; }
+
+/* [UI] ตัวเลขสรุป */
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stat { padding: 10px 6px; border-radius: var(--radius-small); background: var(--surface); border: 1px solid var(--line); text-align: center; }
+.stat strong { display: block; font-size: 15px; font-weight: 600; }
+.stat span { color: var(--muted); font-size: 11px; }
+
+/* [UI] แท็บ (ติดด้านบนเวลาเลื่อน เว้นที่ให้ปุ่มปิด) */
+.tabs { position: sticky; top: 0; z-index: 2; margin: 0 -18px; padding: 12px 62px 12px 18px; background: var(--bg); }
+.tabs .segments { grid-template-columns: repeat(3, 1fr); }
+
+/* [UI] แถบรูปเลื่อนแนวนอน และตารางรูป */
+.strip { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px; }
+.strip .shot { flex: 0 0 72%; scroll-snap-align: start; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: var(--gap); }
+.shot { display: block; width: 100%; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-small); background: var(--surface-2); }
+.shot img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+figure { margin: 0; }
+figcaption { padding-top: 4px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+
+/* [UI] ตารางข้อมูลปลั๊กอิน */
+.info { margin: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.info > div { display: grid; grid-template-columns: 112px 1fr; gap: 10px; padding: 10px 16px; font-size: 13px; }
+.info > div + div { border-top: 1px solid var(--line); }
+.info dt { color: var(--muted); }
+.info dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+
+/* [UI] คำอธิบายเต็มจากผู้พัฒนา */
+.prose { font-size: 14px; overflow-wrap: anywhere; }
+.prose > * + * { margin-top: 12px; }
+.prose h1, .prose h2, .prose h3, .prose h4 { margin: 20px 0 8px; line-height: 1.4; }
+.prose h1 { font-size: 20px; }
+.prose h2 { font-size: 17px; }
+.prose h3, .prose h4 { font-size: 15px; }
+.prose p { margin-bottom: 0; }
+.prose ul, .prose ol { padding-left: 22px; }
+.prose ul { list-style: disc; }
+.prose img { display: inline-block; height: auto; vertical-align: middle; border-radius: 8px; }
+.prose pre { overflow-x: auto; padding: 12px; border-radius: var(--radius-small); background: var(--surface-2); font-size: 12px; }
+.prose code { padding: 1px 5px; border-radius: 6px; background: var(--surface-2); font-size: 0.9em; }
+.prose pre code { padding: 0; }
+.prose blockquote { margin-left: 0; margin-right: 0; padding-left: 12px; border-left: 3px solid var(--line); color: var(--muted); }
+.prose table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
+.prose th, .prose td { padding: 6px 10px; border: 1px solid var(--line); }
+.prose hr { border: 0; border-top: 1px solid var(--line); }
+
+/* [UI] ดูรูปขนาดใหญ่ */
+.lightbox { width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh; margin: 0; padding: 16px; border: 0; background: #050505; color: #f1f0ec; }
+.lightbox[open] { display: flex; flex-direction: column; gap: 12px; }
+.lightbox-stage { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; }
+.lightbox-stage img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.lightbox-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lightbox-text { flex: 1; min-width: 0; text-align: center; font-size: 13px; overflow-wrap: anywhere; }
+.lightbox .icon-button { background: #1d1d1d; border-color: #444; font-size: 22px; line-height: 1; }
+.lightbox-close { align-self: flex-end; }
+
+/* [UI] แถวไฟล์ */
+.file { display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.file h3, .file-name { overflow-wrap: anywhere; }
+.file-name { color: var(--muted); font-size: 12px; }
+.file .button { align-self: flex-start; }
+.requires { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; }
+
+/* [RESPONSIVE] จอกว้าง */
+@media (min-width: 720px) {
+  .sheet { inset: 0 0 0 auto; width: 620px; height: 100dvh; max-height: 100dvh; border-radius: 28px 0 0 28px; }
+}
+
+/* [LICENSE GATE] ข้อตกลงก่อนเข้าชมเว็บไซต์ */
+.license-gate {
+  position: fixed; inset: 0; z-index: 9999;
+  display: grid; place-items: center;
+  padding: 18px; background: rgb(0 0 0 / .72);
+}
+.license-gate[hidden] { display: none !important; }
+.license-panel {
+  width: min(100%, 620px); max-height: min(88dvh, 820px);
+  overflow: auto; padding: 24px;
+  border: 1px solid var(--line); border-radius: 22px;
+  background: var(--surface); color: var(--text);
+  box-shadow: 0 24px 80px rgb(0 0 0 / .35);
+}
+.license-panel h1 { font-size: 25px; margin-bottom: 8px; }
+.license-panel h2 { margin: 18px 0 6px; font: 600 16px var(--font-body); }
+.license-panel p, .license-panel li { font-size: 13px; color: var(--muted); }
+.license-panel ol { padding-left: 22px; }
+.license-panel li + li { margin-top: 4px; }
+.license-accept-row { display: flex; align-items: flex-start; gap: 10px; margin: 20px 0 14px; }
+.license-accept-row input { width: 18px; height: 18px; flex: none; margin-top: 3px; }
+.license-accept-row label { font-size: 13px; }
+.license-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.license-actions button { flex: 1; min-width: 130px; }
+.license-note { margin-top: 12px; font-size: 11px !important; }
+
+</style>
+</head>
+
+<!-- ============================== [HTML] ============================== -->
+<body>
+
+  <!-- [LICENSE GATE] ต้องยอมรับเงื่อนไขก่อนเข้าชมเว็บไซต์ -->
+  <section id="license-gate" class="license-gate" role="dialog" aria-modal="true"
+    aria-labelledby="license-title" aria-describedby="license-description">
+    <div class="license-panel">
+      <h1 id="license-title">ALEXIS — License Agreement</h1>
+      <p id="license-description">กรุณาอ่านและยอมรับเงื่อนไขการใช้งานก่อนเข้าชมเว็บไซต์</p>
+      <h2>Copyright</h2>
+      <p>Copyright © 2026 ALEXIS. All Rights Reserved.</p>
+      <p>โปรเจกต์นี้ รวมถึงซอร์สโค้ด การออกแบบ กราฟิก และสื่ออื่น ๆ ที่เป็นผลงานต้นฉบับ ได้รับความคุ้มครองตามกฎหมายลิขสิทธิ์ที่เกี่ยวข้อง</p>
+      <h2>ข้อจำกัดการใช้งาน</h2>
+      <p>หากไม่ได้รับอนุญาตเป็นลายลักษณ์อักษรล่วงหน้าจากเจ้าของลิขสิทธิ์ ห้าม:</p>
+      <ol>
+        <li>คัดลอกหรือเผยแพร่ซอร์สโค้ดต่อ</li>
+        <li>แก้ไขหรือสร้างผลงานดัดแปลงเพื่อนำไปเผยแพร่ต่อ</li>
+        <li>ขาย ให้สิทธิช่วง หรือเผยแพร่โปรเจกต์นี้เพื่อประโยชน์ทางการค้า</li>
+        <li>นำโปรเจกต์นี้ไปเผยแพร่ซ้ำโดยอ้างว่าเป็นผลงานของตนเอง</li>
+        <li>ลบหรือแก้ไขข้อความแจ้งลิขสิทธิ์</li>
+      </ol>
+      <h2>การอนุญาตให้เข้าชม</h2>
+      <p>การเข้าชมเว็บไซต์สาธารณะไม่ได้หมายความว่าได้รับอนุญาตให้คัดลอก เผยแพร่ต่อ หรือใช้ประโยชน์เชิงพาณิชย์จากซอร์สโค้ด</p>
+      <h2>ส่วนประกอบของบุคคลที่สาม</h2>
+      <p>ไลบรารีและสื่อจากบุคคลที่สามยังคงอยู่ภายใต้ใบอนุญาตของเจ้าของแต่ละราย</p>
+      <h2>เจ้าของผลงาน</h2>
+      <p>Project: ALEXIS<br>Copyright Owner: Pasut Arkatsupha<br>
+        Contact: <a href="mailto:w9zoxexe@gmail.com">w9zoxexe@gmail.com</a></p>
+      <div class="license-accept-row">
+        <input id="license-check" type="checkbox">
+        <label for="license-check">ฉันได้อ่านและยอมรับเงื่อนไขการใช้งานข้างต้น</label>
+      </div>
+      <div class="license-actions">
+        <button id="license-accept" class="button" type="button" disabled>ยอมรับและเข้าชมเว็บไซต์</button>
+        <button id="license-decline" class="button ghost" type="button">ไม่ยอมรับ</button>
+      </div>
+      <p class="license-note">การยอมรับจะถูกบันทึกไว้ในเบราว์เซอร์นี้ หากล้างข้อมูลเว็บไซต์ ระบบจะขอให้ยอมรับอีกครั้ง</p>
+    </div>
+  </section>
+
+  <!-- แถบบน -->
+  <header class="topbar">
+    <a class="brand" href="#/">Minecraft <span>Plugin</span></a>
+    <button id="theme-toggle" class="icon-button" type="button" aria-label="สลับโหมดสว่าง/มืด"></button>
+  </header>
+
+  <!-- พื้นที่แสดงแต่ละหน้า -->
+  <main id="view" tabindex="-1"></main>
+
+  <!-- เมนูล่าง -->
+  <nav id="nav" class="nav" aria-label="เมนูหลัก"></nav>
+
+  <!-- แผ่นรายละเอียดโปรเจกต์ -->
+  <dialog id="sheet" class="sheet" aria-labelledby="sheet-title"></dialog>
+
+  <!-- ดูรูปขนาดใหญ่ -->
+  <dialog id="lightbox" class="lightbox" aria-label="ดูรูปภาพ"></dialog>
+
+  <noscript><p class="empty">เว็บนี้ต้องเปิดใช้ JavaScript</p></noscript>
+
+<script>
+'use strict';
+
+/* ============================================================
+ * [CONFIG] ค่าตั้งค่า
+ * ============================================================ */
+const CONFIG = {
+  apiUrl: 'https://api.modrinth.com/v2',
+  fileHost: 'https://cdn.modrinth.com/', // ดาวน์โหลดจากที่นี่เท่านั้น
+  pageSize: 24,                          // จำนวนการ์ดต่อหน้า (ไม่เกิน 100)
+  timeoutMs: 15000,                      // รอ API นานสุด
+  cacheMs: 5 * 60 * 1000,                // จำผลลัพธ์ไว้ 5 นาที
+};
+
+/* ============================================================
+ * [DATA] ประเภท ตัวโหลด การเรียง และหัวข้อ
+ * ============================================================ */
+// ประเภท = กลุ่มซอฟต์แวร์ที่ปลั๊กอินทำงานด้วย
+const TYPES = [
+  { id: 'server', label: 'เซิร์ฟเวอร์' },
+  { id: 'proxy', label: 'พร็อกซี' },
+];
+
+// accepts = ปลั๊กอินของตัวไหนบ้างที่ใช้กับซอฟต์แวร์นี้ได้ (เช่น Paper รันปลั๊กอิน Spigot/Bukkit ได้)
+const LOADERS = [
+  { id: 'paper', label: 'Paper', type: 'server', accepts: ['paper', 'spigot', 'bukkit'] },
+  { id: 'purpur', label: 'Purpur', type: 'server', accepts: ['purpur', 'paper', 'spigot', 'bukkit'] },
+  { id: 'spigot', label: 'Spigot', type: 'server', accepts: ['spigot', 'bukkit'] },
+  { id: 'bukkit', label: 'Bukkit', type: 'server', accepts: ['bukkit'] },
+  { id: 'folia', label: 'Folia', type: 'server', accepts: ['folia'] },
+  { id: 'sponge', label: 'Sponge', type: 'server', accepts: ['sponge'] },
+  { id: 'velocity', label: 'Velocity', type: 'proxy', accepts: ['velocity'] },
+  { id: 'bungeecord', label: 'BungeeCord', type: 'proxy', accepts: ['bungeecord'] },
+  { id: 'waterfall', label: 'Waterfall', type: 'proxy', accepts: ['waterfall', 'bungeecord'] },
+];
+
+const loadersOfType = (type) => LOADERS.filter((l) => l.type === type);
+const isPluginLoader = (id) => LOADERS.some((l) => l.id === id);
+
+// รายชื่อตัวโหลดที่จะส่งให้ API (ไม่เลือก = ทุกตัวในประเภทนั้น หรือปลั๊กอินทุกชนิด)
+function loaderIds(loader, type) {
+  const chosen = LOADERS.find((l) => l.id === loader);
+  if (chosen) return chosen.accepts;
+  return (type ? loadersOfType(type) : LOADERS).map((l) => l.id);
+}
+
+// index = ค่าที่ Modrinth ใช้เรียงลำดับ
+const SORTS = [
+  { id: 'popular', label: 'ยอดนิยม', index: 'follows' },
+  { id: 'downloads', label: 'ดาวน์โหลดมากสุด', index: 'downloads' },
+  { id: 'updated', label: 'อัปเดตล่าสุด', index: 'updated' },
+  { id: 'newest', label: 'มาใหม่', index: 'newest' },
+];
+
+// รูปแบบ: topic(รหัส, ชื่อ, คำอธิบาย, หมวดบน Modrinth)
+const topic = (id, label, hint, category) => ({ id, label, hint, category });
+
+const TOPICS = {
+  server: [
+    topic('management', 'จัดการเซิร์ฟ', 'สิทธิ์ แอดมิน และป้องกัน', 'management'),
+    topic('utility', 'ตัวช่วย', 'คำสั่งและความสะดวก', 'utility'),
+    topic('optimization', 'ลื่นขึ้น', 'ลดแลคและภาระเซิร์ฟ', 'optimization'),
+    topic('economy', 'เศรษฐกิจ', 'เงิน ร้านค้า และการค้าขาย', 'economy'),
+    topic('game-mechanics', 'กลไกเกม', 'เปลี่ยนวิธีเล่น', 'game-mechanics'),
+    topic('minigame', 'มินิเกม', 'เกมย่อยในเซิร์ฟ', 'minigame'),
+    topic('social', 'สังคม', 'แชต ทีม และเพื่อน', 'social'),
+    topic('worldgen', 'สร้างโลก', 'แมพและภูมิประเทศ', 'worldgen'),
+    topic('adventure', 'ผจญภัย', 'เควสต์ บอส ดันเจียน', 'adventure'),
+    topic('equipment', 'อุปกรณ์', 'อาวุธและไอเท็มพิเศษ', 'equipment'),
+    topic('mobs', 'สิ่งมีชีวิต', 'ปรับแต่งมอนสเตอร์', 'mobs'),
+    topic('library', 'ไลบรารี', 'ไฟล์ที่ปลั๊กอินอื่นต้องใช้', 'library'),
+  ],
+  proxy: [
+    topic('management', 'จัดการเครือข่าย', 'สิทธิ์ แบน และคิว', 'management'),
+    topic('utility', 'ตัวช่วย', 'คำสั่งและความสะดวก', 'utility'),
+    topic('social', 'สังคม', 'แชตข้ามเซิร์ฟเวอร์', 'social'),
+    topic('optimization', 'ลื่นขึ้น', 'ปรับการเชื่อมต่อ', 'optimization'),
+    topic('library', 'ไลบรารี', 'ไฟล์ที่ปลั๊กอินอื่นต้องใช้', 'library'),
+  ],
+};
+
+// ใช้เมื่อดึงรายการเวอร์ชันเกมไม่ได้
+let gameVersions = ['1.21.1', '1.20.1', '1.19.2', '1.18.2', '1.16.5', '1.12.2'];
+
+// ชื่อภาษาไทยของหมวดบน Modrinth (หมวดที่ไม่มีในนี้จะแสดงชื่อเดิม)
+const CATEGORY_LABELS = {
+  ...Object.fromEntries(Object.values(TOPICS).flat().map((t) => [t.category, t.label])),
+  'game-mechanics': 'กลไกเกม', management: 'จัดการเซิร์ฟเวอร์', minigame: 'มินิเกม', social: 'สังคม',
+  transportation: 'การเดินทาง', economy: 'เศรษฐกิจ', cursed: 'สายแปลก', combat: 'ต่อสู้',
+  challenging: 'ท้าทาย', 'kitchen-sink': 'รวมทุกแนว', audio: 'เสียง', blocks: 'บล็อก', items: 'ไอเท็ม',
+  entities: 'เอนทิตี', environment: 'สภาพแวดล้อม', gui: 'หน้าจอเมนู', models: 'โมเดล', fonts: 'ฟอนต์',
+};
+
+const RELEASE_LABELS = { release: 'ตัวเต็ม', beta: 'เบต้า', alpha: 'อัลฟา' };
+
+/* ============================================================
+ * [HELPER] สร้าง element และจัดรูปแบบข้อความ
+ * ============================================================ */
+
+// ใช้ textContent เสมอ จึงปลอดภัยจากโค้ดแฝงในข้อมูล (XSS)
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (value === undefined || value === null || value === false) continue;
+    if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+    else if (key === 'class') node.className = value;
+    else node.setAttribute(key, value === true ? '' : value);
+  }
+  node.append(...children.flat().filter((child) => child || child === 0));
+  return node;
+}
+
+// ไอคอนเส้น (วาดด้วย path)
+const ICONS = {
+  today: 'M12 4v2M12 18v2M4 12h2M18 12h2M6.5 6.5L8 8M16 16l1.5 1.5M17.5 6.5L16 8M8 16l-1.5 1.5M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0z',
+  search: 'M17 11a6 6 0 1 1-12 0 6 6 0 0 1 12 0zM20 20l-4.5-4.5',
+  bookmark: 'M7 4h10v16l-5-4-5 4z',
+  close: 'M6 6l12 12M18 6L6 18',
+  moon: 'M19 14.5A8 8 0 0 1 9.5 5a8 8 0 1 0 9.5 9.5z',
+};
+
+function icon(name) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', 'icon');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', ICONS[name]);
+  svg.append(path);
+  return svg;
+}
+
+const compactNumber = new Intl.NumberFormat('th-TH', { notation: 'compact', maximumFractionDigits: 1 });
+const shortDate = new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short', year: 'numeric' });
+const longDate = new Intl.DateTimeFormat('th-TH', { weekday: 'long', day: 'numeric', month: 'long' });
+
+const formatCount = (value) => compactNumber.format(value);
+
+function formatDate(iso) {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? '' : shortDate.format(date);
+}
+
+function formatSize(bytes) {
+  if (bytes >= 1024 * 1024) return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+// ยอมรับเฉพาะลิงก์ https
+const safeUrl = (url) => (/^https:\/\//i.test(url || '') ? url : '');
+
+/* ============================================================
+ * [STORAGE] สิ่งที่จำไว้ในเบราว์เซอร์ (ธีม และรายการที่บันทึก)
+ * ============================================================ */
+function readStorage(key, fallback) {
+  try {
+    return JSON.parse(localStorage.getItem(key)) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeStorage(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* บันทึกไม่ได้ก็ยังใช้งานต่อได้ในรอบนี้ */
+  }
+}
+
+// เก็บเฉพาะรหัสโปรเจกต์ ข้อมูลจริงดึงใหม่ทุกครั้ง
+const savedStore = (() => {
+  const KEY = 'pluginshelf.saved'; // แยกคีย์จากเว็บม็อด
+  const stored = readStorage(KEY, []);
+  let ids = Array.isArray(stored) ? stored.filter((id) => /^[A-Za-z0-9]{3,64}$/.test(id)) : [];
+  const listeners = new Set();
+
+  return {
+    list: () => [...ids],
+    has: (id) => ids.includes(id),
+    toggle(id) {
+      ids = ids.includes(id) ? ids.filter((item) => item !== id) : [id, ...ids].slice(0, 50);
+      writeStorage(KEY, ids);
+      listeners.forEach((listener) => listener());
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+})();
+
+/* ============================================================
+ * [API] เรียก Modrinth และแปลงข้อมูลให้ใช้ง่าย
+ * ============================================================ */
+const cache = new Map();
+
+// เรียก GET พร้อมแคช และหมดเวลาอัตโนมัติ
+async function request(path, query = {}, signal) {
+  const url = new URL(CONFIG.apiUrl + path);
+  for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
+
+  const hit = cache.get(url.href);
+  if (hit && hit.expires > Date.now()) return hit.data;
+
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  signal?.addEventListener('abort', cancel);
+  const timer = setTimeout(cancel, CONFIG.timeoutMs);
+
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    if (response.status === 429) throw new Error('เรียก Modrinth บ่อยเกินไป รอสักครู่แล้วลองใหม่');
+    if (!response.ok) throw new Error(`Modrinth ตอบกลับผิดพลาด (${response.status})`);
+    const data = await response.json();
+    cache.set(url.href, { data, expires: Date.now() + CONFIG.cacheMs });
+    return data;
+  } catch (error) {
+    if (signal?.aborted) throw error; // ผู้ใช้เปลี่ยนตัวกรอง ไม่ใช่ข้อผิดพลาด
+    // fetch ล้มเหลว (เน็ตหลุด/ถูกบล็อก/หมดเวลา)
+    if (error.name === 'AbortError' || error instanceof TypeError) {
+      throw new Error('เชื่อมต่อ Modrinth ไม่ได้ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่');
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', cancel);
+  }
+}
+
+// รูปในแกลเลอรี: ผลค้นหาให้เป็นลิงก์ ส่วนรายละเอียดให้เป็นออบเจกต์
+function toGallery(list) {
+  return (Array.isArray(list) ? list : [])
+    .map((item) => (typeof item === 'string' ? { url: item } : item || {}))
+    .filter((item) => safeUrl(item.url))
+    .sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)) || (a.ordering || 0) - (b.ordering || 0))
+    .map((item) => ({
+      url: item.url,
+      full: safeUrl(item.raw_url) || item.url,
+      title: item.title || '',
+      description: item.description || '',
+    }));
+}
+
+// สีประจำปลั๊กอิน (ตัวเลข RGB) เป็นรหัสสี CSS
+const toColor = (value) =>
+  Number.isInteger(value) ? `#${(value & 0xffffff).toString(16).padStart(6, '0')}` : '';
+
+// หมวดหมู่ที่ไม่ใช่ชื่อตัวโหลด
+const OTHER_LOADERS = ['fabric', 'forge', 'neoforge', 'quilt', 'datapack'];
+const toCategories = (list) =>
+  [...new Set(list || [])].filter((c) => !isPluginLoader(c) && !OTHER_LOADERS.includes(c));
+
+// แปลงโปรเจกต์ (จากผลค้นหาหรือรายละเอียด) เป็นรูปแบบเดียวกัน
+function toProject(raw) {
+  // ดูจากตัวโหลดว่าเป็นปลั๊กอินเซิร์ฟเวอร์หรือพร็อกซี
+  const tags = [...(raw.categories || []), ...(raw.loaders || [])];
+  const type = loadersOfType('server').some((l) => tags.includes(l.id)) || !loadersOfType('proxy').some((l) => tags.includes(l.id))
+    ? 'server' : 'proxy';
+  const id = raw.project_id || raw.id;
+  const gallery = toGallery(raw.gallery);
+  return {
+    id,
+    type,
+    name: raw.title,
+    summary: raw.description || '',
+    author: raw.author || '',
+    iconUrl: raw.icon_url || '',
+    cover: safeUrl(raw.featured_gallery) || gallery[0]?.url || '',
+    gallery,
+    color: toColor(raw.color),
+    categories: toCategories(raw.display_categories || raw.categories),
+    downloads: raw.downloads || 0,
+    followers: raw.follows ?? raw.followers ?? 0,
+    updatedAt: raw.date_modified || raw.updated || '',
+    platforms: LOADERS.filter((l) => tags.includes(l.id)).map((l) => l.label),
+    pageUrl: `https://modrinth.com/plugin/${encodeURIComponent(raw.slug || id)}`,
+  };
+}
+
+// รายละเอียดเต็มของโปรเจกต์เดียว
+function toDetails(raw) {
+  return {
+    ...toProject(raw),
+    body: raw.body || '',
+    categories: toCategories([...(raw.categories || []), ...(raw.additional_categories || [])]),
+    loaders: (raw.loaders || []).filter(isPluginLoader),
+    gameVersions: raw.game_versions || [],
+    license: raw.license || null,
+    publishedAt: raw.published || '',
+    links: [
+      ['ซอร์สโค้ด', raw.source_url],
+      ['แจ้งปัญหา', raw.issues_url],
+      ['วิกิ', raw.wiki_url],
+      ['Discord', raw.discord_url],
+    ].filter(([, url]) => safeUrl(url)),
+  };
+}
+
+// สร้างเงื่อนไขกรอง: วงในคือ "หรือ" วงนอกคือ "และ"
+function buildFacets({ type, version, loader, topic: topicId }) {
+  // กรองด้วยชื่อซอฟต์แวร์เซิร์ฟเวอร์ จึงได้เฉพาะโปรเจกต์ที่มีไฟล์ปลั๊กอิน
+  const facets = [loaderIds(loader, type).map((id) => `categories:${id}`)];
+  if (version) facets.push([`versions:${version}`]);
+  const chosen = TOPICS[type].find((t) => t.id === topicId);
+  if (chosen) facets.push([`categories:${chosen.category}`]);
+  return JSON.stringify(facets);
+}
+
+const api = {
+  // ค้นหา
+  async search(filters, page = 1, signal) {
+    const text = filters.q || '';
+    const sort = SORTS.find((s) => s.id === filters.sort) || SORTS[0];
+    const offset = (page - 1) * CONFIG.pageSize;
+    const data = await request('/search', {
+      query: text,
+      facets: buildFacets(filters),
+      // มีคำค้นและเลือก "ยอดนิยม" ให้เรียงตามความตรงของคำค้น
+      index: text && sort.id === 'popular' ? 'relevance' : sort.index,
+      offset,
+      limit: CONFIG.pageSize,
+    }, signal);
+    return {
+      items: data.hits.map(toProject),
+      total: data.total_hits,
+      hasMore: offset + data.hits.length < data.total_hits,
+    };
+  },
+
+  // ดึงหลายโปรเจกต์ในครั้งเดียว
+  async projects(ids, signal) {
+    if (!ids.length) return [];
+    const data = await request('/projects', { ids: JSON.stringify(ids) }, signal);
+    return data.map(toProject);
+  },
+
+  // รายละเอียดเต็ม: คำอธิบาย รูป ลิงก์
+  async details(projectId, signal) {
+    return toDetails(await request(`/project/${encodeURIComponent(projectId)}`, {}, signal));
+  },
+
+  // รายการไฟล์ + โปรเจกต์ที่ต้องติดตั้งคู่กัน
+  async files(projectId, { version, loader }, signal) {
+    const query = { include_changelog: 'false' };
+    if (version) query.game_versions = JSON.stringify([version]);
+    // ส่งเฉพาะตัวโหลดปลั๊กอินเสมอ จะได้ไม่ปนไฟล์ม็อด Fabric/Forge
+    query.loaders = JSON.stringify(loaderIds(loader));
+    const versions = await request(`/project/${encodeURIComponent(projectId)}/version`, query, signal);
+
+    const files = versions.slice(0, 30).flatMap((item) => {
+      const file = item.files.find((f) => f.primary) || item.files[0];
+      // รับเฉพาะไฟล์จาก CDN ของ Modrinth
+      if (!file || !file.url.startsWith(CONFIG.fileHost)) return [];
+      return {
+        name: item.name || item.version_number,
+        fileName: file.filename,
+        url: file.url,
+        size: file.size,
+        releaseType: item.version_type,
+        date: item.date_published,
+        gameVersions: item.game_versions,
+        loaders: item.loaders,
+        requires: (item.dependencies || [])
+          .filter((dep) => dep.dependency_type === 'required' && dep.project_id)
+          .map((dep) => dep.project_id),
+      };
+    });
+
+    const requiredIds = [...new Set(files.flatMap((f) => f.requires))].slice(0, 50);
+    // ดึงชื่อไม่ได้ก็ยังดาวน์โหลดไฟล์หลักได้
+    const dependencies = await api.projects(requiredIds, signal).catch(() => []);
+    return { files, dependencies };
+  },
+
+  // รายชื่อเวอร์ชันเกมที่เป็นตัวเต็ม
+  async gameVersions() {
+    const data = await request('/tag/game_version');
+    return data.filter((v) => v.version_type === 'release').map((v) => v.version);
+  },
+};
+
+/* ============================================================
+ * [ROUTER] สลับหน้าตาม URL  เช่น  #/browse?type=mod&topic=magic
+ * ============================================================ */
+function parseHash() {
+  const [path, query = ''] = location.hash.replace(/^#/, '').split('?');
+  return { path: path || '/', params: Object.fromEntries(new URLSearchParams(query)) };
+}
+
+function buildHash(path, params = {}) {
+  const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value)).toString();
+  return `#${path}${query ? `?${query}` : ''}`;
+}
+
+function startRouter(routes, outlet, onChange) {
+  let current = null;
+  const render = () => {
+    const { path: requested, params } = parseHash();
+    const path = Object.hasOwn(routes, requested) ? requested : '/';
+    // หน้าเดิมและอัปเดตตัวเองได้ ไม่ต้องสร้างใหม่ (ช่องค้นหาไม่หลุดโฟกัส)
+    if (current?.path === path && current.view.update) {
+      current.view.update(params);
+    } else {
+      current?.view.destroy?.();
+      current = { path, view: routes[path](params) };
+      outlet.replaceChildren(current.view.el);
+      window.scrollTo(0, 0);
+    }
+    onChange(path);
+  };
+  window.addEventListener('hashchange', render);
+  render();
+}
+
+/* ============================================================
+ * [UI] ชิ้นส่วนที่ใช้ซ้ำ
+ * ============================================================ */
+
+// โครงร่างระหว่างรอข้อมูล
+const skeletons = (count = 6) =>
+  Array.from({ length: count }, () => el('li', { class: 'skeleton', 'aria-hidden': 'true' }));
+
+// ไม่มีข้อมูล / ผิดพลาด พร้อมปุ่มทางออก
+const emptyState = (message, actionLabel, onAction) =>
+  el('div', { class: 'empty' },
+    el('p', {}, message),
+    actionLabel && el('button', { class: 'button ghost', type: 'button', onclick: onAction }, actionLabel),
+  );
+
+// ไอคอนโปรเจกต์ ถ้าโหลดไม่ได้ใช้ตัวอักษรแรกแทน
+function thumb(project) {
+  const letter = () => el('span', { class: 'thumb', 'aria-hidden': 'true' }, [...project.name][0] || '?');
+  const url = safeUrl(project.iconUrl);
+  if (!url) return letter();
+  const image = el('img', { class: 'thumb', src: url, alt: '', loading: 'lazy', width: 52, height: 52 });
+  image.addEventListener('error', () => image.replaceWith(letter()));
+  return image;
+}
+
+// ภาพปก ถ้าไม่มีหรือโหลดไม่ได้ใช้ไอคอนแทน
+function cover(project, extraClass = '') {
+  const box = el('span', { class: `cover ${extraClass}`, style: project.color && `--tint: ${project.color}` });
+  const fallback = () => box.replaceChildren(thumb(project));
+  if (!project.cover) {
+    fallback();
+    return box;
+  }
+  const image = el('img', { src: project.cover, alt: '', loading: 'lazy', decoding: 'async' });
+  image.addEventListener('error', fallback);
+  box.append(image);
+  return box;
+}
+
+// ป้ายหมวดหมู่
+const categoryTags = (categories, limit = Infinity) =>
+  categories.length > 0 && el('span', { class: 'tags' },
+    categories.slice(0, limit).map((c) => el('span', { class: 'badge' }, CATEGORY_LABELS[c] || c)));
+
+// การ์ดโปรเจกต์
+function projectCard(project, filters = {}) {
+  return el('li', {},
+    el('button', { class: 'card', type: 'button', onclick: () => openSheet(project, filters) },
+      cover(project),
+      el('span', { class: 'card-main' },
+        thumb(project),
+        el('span', { class: 'card-body' },
+          el('h3', {}, project.name),
+          project.author && el('span', { class: 'author' }, `โดย ${project.author}`),
+          project.platforms.length > 0 && el('span', { class: 'author' }, project.platforms.slice(0, 4).join(' · ')),
+        ),
+      ),
+      el('span', { class: 'summary' }, project.summary),
+      categoryTags(project.categories, 3),
+      el('span', { class: 'meta' },
+        el('span', {}, `ดาวน์โหลด ${formatCount(project.downloads)}`),
+        el('span', {}, `ติดตาม ${formatCount(project.followers)}`),
+        project.updatedAt && el('span', {}, formatDate(project.updatedAt)),
+      ),
+    ),
+  );
+}
+
+// กล่องเลือก  options = [[ค่า, ข้อความ], ...]
+function selectField(label, options, value, onChange) {
+  const select = el('select', { onchange: (event) => onChange(event.target.value) },
+    options.map(([id, text]) => el('option', { value: id }, text)),
+  );
+  select.value = value;
+  return el('label', { class: 'field' }, label, select);
+}
+
+const versionOptions = () => [['', 'ทุกเวอร์ชัน'], ...gameVersions.map((v) => [v, v])];
+const loaderOptions = (type) =>
+  [['', 'ทุกซอฟต์แวร์'], ...(type ? loadersOfType(type) : LOADERS).map((l) => [l.id, l.label])];
+
+// กลุ่มปุ่มเลือกได้หนึ่งอย่าง
+function choiceGroup({ label, options, className, itemClass, onChange }) {
+  const buttons = options.map(({ id, text }) =>
+    el('button', { class: itemClass, type: 'button', 'data-value': id, onclick: () => onChange(id) }, text),
+  );
+  const node = el('div', { class: className, role: 'group', 'aria-label': label }, buttons);
+  const set = (value) =>
+    buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.value === value)));
+  return { el: node, set };
+}
+
+/* ============================================================
+ * [MARKDOWN] คำอธิบายเต็มจากผู้พัฒนา
+ * เป็นข้อความจากภายนอก ต้องผ่านตัวกรอง DOMPurify ก่อนแสดงเสมอ
+ * ============================================================ */
+const PROSE_RULES = {
+  ALLOWED_TAGS: ['a', 'abbr', 'b', 'blockquote', 'br', 'center', 'code', 'del', 'details', 'div', 'em',
+    'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hr', 'i', 'img', 'kbd', 'li', 'ol', 'p', 'pre', 's', 'span',
+    'strong', 'sub', 'summary', 'sup', 'table', 'tbody', 'td', 'th', 'thead', 'tr', 'u', 'ul'],
+  ALLOWED_ATTR: ['href', 'src', 'alt', 'title', 'width', 'height', 'align', 'open', 'colspan', 'rowspan', 'start'],
+  ALLOW_DATA_ATTR: false,
+  ALLOW_ARIA_ATTR: false,
+  RETURN_DOM_FRAGMENT: true,
+};
+
+// วิดีโอฝังในหน้าไม่ได้ เปลี่ยนเป็นลิงก์ให้กดไปดู
+function videosToLinks(html) {
+  const parsed = new DOMParser().parseFromString(html, 'text/html');
+  for (const frame of parsed.querySelectorAll('iframe')) {
+    const url = safeUrl(frame.getAttribute('src'));
+    if (!url) continue;
+    const link = parsed.createElement('a');
+    link.setAttribute('href', url);
+    link.textContent = '▶ ดูวิดีโอ';
+    frame.replaceWith(link);
+  }
+  return parsed.body.innerHTML;
+}
+
+function renderBody(markdown) {
+  if (!window.marked || !window.DOMPurify) {
+    return el('p', { class: 'notice' }, 'โหลดตัวแสดงคำอธิบายไม่ได้ อ่านฉบับเต็มได้ที่หน้า Modrinth');
+  }
+  const html = videosToLinks(window.marked.parse(markdown));
+  const content = window.DOMPurify.sanitize(html, PROSE_RULES);
+
+  for (const link of content.querySelectorAll('a')) {
+    // ลิงก์ภายในหน้า (#...) จะไปชนกับการสลับหน้า จึงตัดออก
+    if (!/^(https?:|mailto:)/i.test(link.getAttribute('href') || '')) link.removeAttribute('href');
+    else {
+      link.setAttribute('target', '_blank');
+      link.setAttribute('rel', 'noopener noreferrer nofollow');
+    }
+  }
+  for (const image of content.querySelectorAll('img')) {
+    if (!safeUrl(image.getAttribute('src'))) image.remove();
+    else {
+      image.setAttribute('loading', 'lazy');
+      image.setAttribute('referrerpolicy', 'no-referrer');
+    }
+  }
+  return el('div', { class: 'prose' }, content);
+}
+
+/* ============================================================
+ * [LIGHTBOX] ดูรูปขนาดใหญ่ เลื่อนซ้ายขวาได้
+ * ============================================================ */
+const lightbox = document.getElementById('lightbox');
+let stepImage = () => {};
+
+function openLightbox(images, start) {
+  let index = start;
+  const stage = el('div', { class: 'lightbox-stage' });
+  const text = el('p', { class: 'lightbox-text', 'aria-live': 'polite' });
+
+  const show = () => {
+    const item = images[index];
+    const image = el('img', { src: item.full, alt: item.title || `รูปที่ ${index + 1}` });
+    // รูปต้นฉบับโหลดไม่ได้ ใช้รูปย่อแทน
+    image.addEventListener('error', () => { image.src = item.url; }, { once: true });
+    stage.replaceChildren(image);
+    text.textContent = [`${index + 1} / ${images.length}`, item.title, item.description].filter(Boolean).join(' · ');
+  };
+  stepImage = (step) => {
+    index = (index + step + images.length) % images.length;
+    show();
+  };
+
+  const arrow = (symbol, label, step) =>
+    el('button', { class: 'icon-button', type: 'button', 'aria-label': label, hidden: images.length < 2, onclick: () => stepImage(step) }, symbol);
+
+  lightbox.replaceChildren(
+    el('button', { class: 'icon-button lightbox-close', type: 'button', 'aria-label': 'ปิดรูป', onclick: () => lightbox.close() }, icon('close')),
+    stage,
+    el('div', { class: 'lightbox-bar' }, arrow('‹', 'รูปก่อนหน้า', -1), text, arrow('›', 'รูปถัดไป', 1)),
+  );
+  show();
+  lightbox.showModal();
+}
+
+lightbox.addEventListener('keydown', (event) => {
+  if (event.key === 'ArrowLeft') stepImage(-1);
+  if (event.key === 'ArrowRight') stepImage(1);
+});
+// กดพื้นที่ว่างรอบรูป = ปิด
+lightbox.addEventListener('click', (event) => {
+  if (event.target === lightbox || event.target.classList.contains('lightbox-stage')) lightbox.close();
+});
+// ปัดซ้ายขวาบนมือถือ
+let touchX = null;
+lightbox.addEventListener('touchstart', (event) => { touchX = event.touches.length === 1 ? event.touches[0].clientX : null; }, { passive: true });
+lightbox.addEventListener('touchend', (event) => {
+  if (touchX === null) return;
+  const moved = event.changedTouches[0].clientX - touchX;
+  if (Math.abs(moved) > 50) stepImage(moved > 0 ? -1 : 1);
+  touchX = null;
+});
+
+/* ============================================================
+ * [DETAIL] แผ่นรายละเอียด: ภาพ คำอธิบาย เลือกเวอร์ชัน และดาวน์โหลด
+ * ============================================================ */
+const dialog = document.getElementById('sheet');
+let pendingFiles = null;
+let pendingDetails = null;
+
+// กดพื้นที่มืดด้านนอก หรือเปลี่ยนหน้า = ปิดแผ่น
+dialog.addEventListener('click', (event) => event.target === dialog && dialog.close());
+window.addEventListener('hashchange', () => {
+  if (lightbox.open) lightbox.close();
+  if (dialog.open) dialog.close();
+});
+
+function saveButton(project) {
+  const button = el('button', { class: 'icon-button', type: 'button', 'aria-label': 'บันทึกไว้' }, icon('bookmark'));
+  const sync = () => button.setAttribute('aria-pressed', String(savedStore.has(project.id)));
+  button.addEventListener('click', () => { savedStore.toggle(project.id); sync(); });
+  sync();
+  return button;
+}
+
+// รูปย่อหนึ่งรูป กดแล้วเปิดรูปใหญ่
+function shot(images, index) {
+  const item = images[index];
+  const image = el('img', { src: item.url, alt: item.title || `รูปที่ ${index + 1}`, loading: 'lazy', decoding: 'async' });
+  const button = el('button', { class: 'shot', type: 'button', onclick: () => openLightbox(images, index) }, image);
+  return button;
+}
+
+// ตารางข้อมูลของปลั๊กอิน
+function infoTable(project) {
+  const loaderNames = project.loaders.map((id) => LOADERS.find((l) => l.id === id)?.label || id);
+
+  // เวอร์ชันเกมตัวเต็ม เรียงใหม่สุดก่อน
+  const releases = project.gameVersions.filter((v) => /^\d+(\.\d+)+$/.test(v)).reverse();
+  const versions = releases.length > 8
+    ? `${releases.slice(0, 8).join(', ')} และอีก ${releases.length - 8} เวอร์ชัน`
+    : releases.join(', ');
+
+  // บางใบอนุญาตไม่มีชื่อเต็ม ใช้รหัสแทน
+  const licenseName = project.license?.name || (project.license?.id || '').replace(/^LicenseRef-/, '');
+  const licenseUrl = safeUrl(project.license?.url);
+  const external = (url, text) => el('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, text);
+
+  const rows = [
+    ['เวอร์ชันเกม', versions],
+    ['ซอฟต์แวร์ที่รองรับ', loaderNames.join(', ')],
+    ['หมวดหมู่', categoryTags(project.categories)],
+    ['ใบอนุญาต', licenseName && (licenseUrl ? external(licenseUrl, licenseName) : licenseName)],
+    ['เผยแพร่เมื่อ', formatDate(project.publishedAt)],
+    ['ลิงก์', project.links.length > 0 && el('span', { class: 'tags' }, project.links.map(([text, url]) => external(url, text)))],
+  ];
+
+  return el('dl', { class: 'info' },
+    rows.filter(([, value]) => value).map(([label, value]) => el('div', {}, el('dt', {}, label), el('dd', {}, value))));
+}
+
+// ไฟล์ที่ต้องติดตั้งคู่กัน
+function requiredList(file, dependencies, filters) {
+  if (!file.requires.length) return null;
+  return el('div', { class: 'requires' },
+    el('span', {}, 'ต้องติดตั้งคู่กับ:'),
+    file.requires.map((id) => {
+      const found = dependencies.find((item) => item.id === id);
+      if (!found) return el('span', { class: 'badge' }, `รหัส ${id}`);
+      return el('button', { class: 'chip', type: 'button', onclick: () => openSheet(found, filters) }, found.name);
+    }),
+  );
+}
+
+// แถวไฟล์หนึ่งรายการ
+function fileRow(file, dependencies, filters) {
+  const versions = file.gameVersions.length > 4
+    ? `${file.gameVersions.slice(0, 4).join(', ')} +${file.gameVersions.length - 4}`
+    : file.gameVersions.join(', ');
+
+  return el('li', { class: 'file' },
+    el('div', {}, el('h3', {}, file.name), el('p', { class: 'file-name' }, file.fileName)),
+    el('div', { class: 'meta' },
+      el('span', { class: 'badge' }, RELEASE_LABELS[file.releaseType]),
+      file.loaders.length > 0 && el('span', {}, file.loaders.join(', ')),
+      versions && el('span', {}, versions),
+      el('span', {}, formatSize(file.size)),
+      el('span', {}, formatDate(file.date)),
+    ),
+    requiredList(file, dependencies, filters),
+    // [DOWNLOAD] ลิงก์ตรงไปยังไฟล์บน CDN ของ Modrinth
+    el('a', { class: 'button', href: file.url, download: file.fileName, rel: 'noopener' }, 'ดาวน์โหลด'),
+  );
+}
+
+function openSheet(project, filters = {}) {
+  const choice = { version: filters.version || '', loader: filters.loader || '' };
+  pendingDetails?.abort();
+  pendingFiles?.abort();
+
+  const list = el('ul', { class: 'sheet-files', 'aria-live': 'polite' });
+  let filesRequested = false;
+
+  // โหลดรายการไฟล์ตามตัวเลือกปัจจุบัน
+  const loadFiles = async () => {
+    filesRequested = true;
+    pendingFiles?.abort();
+    const controller = new AbortController();
+    pendingFiles = controller;
+    list.replaceChildren(...skeletons(3));
+    try {
+      const data = await api.files(project.id, choice, controller.signal);
+      if (controller.signal.aborted) return;
+      if (!data.files.length) list.replaceChildren(emptyState('ไม่มีไฟล์ที่ตรงกับเวอร์ชันหรือซอฟต์แวร์นี้'));
+      else list.replaceChildren(...data.files.map((f) => fileRow(f, data.dependencies, choice)));
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      list.replaceChildren(emptyState(error.message, 'ลองอีกครั้ง', loadFiles));
+    }
+  };
+  const change = (key) => (value) => { choice[key] = value; loadFiles(); };
+
+  // เนื้อหาของแต่ละแท็บ
+  const panels = {
+    overview: el('div', { class: 'panel' }),
+    gallery: el('div', { class: 'panel' }),
+    download: el('div', { class: 'panel' },
+      el('div', { class: 'fields' },
+        selectField('เวอร์ชันเกม', versionOptions(), choice.version, change('version')),
+        selectField('ซอฟต์แวร์เซิร์ฟเวอร์', loaderOptions(), choice.loader, change('loader')),
+      ),
+      el('p', { class: 'notice' }, 'วิธีติดตั้ง: ปิดเซิร์ฟเวอร์ วางไฟล์ .jar ในโฟลเดอร์ plugins แล้วเปิดเซิร์ฟเวอร์ใหม่ ควรสำรองข้อมูลก่อน'),
+      list,
+    ),
+  };
+
+  const tabs = choiceGroup({
+    label: 'ส่วนของรายละเอียด', className: 'segments', itemClass: '',
+    options: [{ id: 'overview', text: 'รายละเอียด' }, { id: 'gallery', text: 'รูปภาพ' }, { id: 'download', text: 'ดาวน์โหลด' }],
+    onChange: (id) => showTab(id),
+  });
+  const tabBar = el('div', { class: 'tabs' }, tabs.el);
+
+  function showTab(id) {
+    tabs.set(id);
+    for (const [key, panel] of Object.entries(panels)) panel.hidden = key !== id;
+    if (id === 'download' && !filesRequested) loadFiles();
+  }
+
+  const coverSlot = el('div', {}, cover(project, 'sheet-cover'));
+  const author = el('p', { class: 'author' }, project.author && `โดย ${project.author}`);
+  const statValue = () => el('strong', {});
+  const stats = { downloads: statValue(), followers: statValue(), updated: statValue() };
+  const fillStats = (data) => {
+    stats.downloads.textContent = formatCount(data.downloads);
+    stats.followers.textContent = formatCount(data.followers);
+    stats.updated.textContent = formatDate(data.updatedAt) || '–';
+  };
+  fillStats(project);
+  const stat = (value, label) => el('div', { class: 'stat' }, value, el('span', {}, label));
+
+  // โหลดคำอธิบายเต็มและรูปทั้งหมด
+  const loadDetails = async () => {
+    pendingDetails?.abort();
+    const controller = new AbortController();
+    pendingDetails = controller;
+    panels.overview.replaceChildren(...[1, 2].map(() => el('div', { class: 'skeleton' })));
+    panels.gallery.replaceChildren(el('div', { class: 'skeleton' }));
+    try {
+      const data = await api.details(project.id, controller.signal);
+      if (controller.signal.aborted) return;
+      const images = data.gallery;
+
+      fillStats(data);
+      if (!project.cover && data.cover) coverSlot.replaceChildren(cover(data, 'sheet-cover'));
+      tabs.el.querySelector('[data-value="gallery"]').textContent = `รูปภาพ (${images.length})`;
+
+      panels.overview.replaceChildren(...[
+        images.length > 0 && el('div', { class: 'strip' }, images.slice(0, 6).map((_, i) => shot(images, i))),
+        infoTable(data),
+        el('section', { class: 'section' },
+          el('h3', {}, 'คำอธิบายจากผู้พัฒนา'),
+          data.body.trim() ? renderBody(data.body) : el('p', { class: 'result-count' }, 'ผู้พัฒนาไม่ได้ใส่คำอธิบายเพิ่มเติม'),
+        ),
+      ].filter(Boolean));
+
+      panels.gallery.replaceChildren(images.length
+        ? el('div', { class: 'shots' }, images.map((item, i) =>
+            el('figure', {}, shot(images, i), item.title && el('figcaption', {}, item.title))))
+        : emptyState('ผู้พัฒนายังไม่ได้ใส่รูปภาพ'));
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      panels.overview.replaceChildren(emptyState(error.message, 'ลองอีกครั้ง', loadDetails));
+      panels.gallery.replaceChildren(emptyState(error.message, 'ลองอีกครั้ง', loadDetails));
+    }
+  };
+
+  const downloadButton = el('button', {
+    class: 'button primary', type: 'button',
+    onclick: () => { showTab('download'); tabBar.scrollIntoView({ block: 'start' }); },
+  }, 'เลือกไฟล์ดาวน์โหลด');
+
+  dialog.replaceChildren(
+    el('button', { class: 'icon-button sheet-close', type: 'button', 'aria-label': 'ปิด', onclick: () => dialog.close() }, icon('close')),
+    el('div', { class: 'sheet-inner' },
+      coverSlot,
+      el('div', { class: 'sheet-content' },
+        el('div', { class: 'sheet-head' },
+          thumb(project),
+          el('div', {}, el('h2', { id: 'sheet-title' }, project.name), author),
+        ),
+        el('p', {}, project.summary),
+        el('div', { class: 'sheet-actions' },
+          saveButton(project),
+          downloadButton,
+          el('a', { class: 'button ghost', href: project.pageUrl, target: '_blank', rel: 'noopener' }, 'Modrinth ↗'),
+        ),
+        el('div', { class: 'stats' },
+          stat(stats.downloads, 'ดาวน์โหลด'),
+          stat(stats.followers, 'ผู้ติดตาม'),
+          stat(stats.updated, 'อัปเดตล่าสุด'),
+        ),
+        tabBar,
+        panels.overview, panels.gallery, panels.download,
+      ),
+    ),
+  );
+
+  showTab('overview');
+  if (!dialog.open) dialog.showModal();
+  dialog.querySelector('.sheet-inner').scrollTop = 0;
+  loadDetails();
+}
+
+/* ============================================================
+ * [VIEW] หน้า "วันนี้"  (#/)
+ * ============================================================ */
+function greeting(hour = new Date().getHours()) {
+  if (hour >= 5 && hour < 12) return 'อรุณสวัสดิ์';
+  if (hour >= 12 && hour < 17) return 'สวัสดีตอนบ่าย';
+  if (hour >= 17 && hour < 21) return 'สวัสดีตอนเย็น';
+  return 'ดึกแล้วนะ';
+}
+
+// การ์ดแนะนำ เปลี่ยนไปตามวันที่
+function heroCard(items) {
+  const day = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
+  const project = items[day % items.length];
+  return el('button', { class: 'hero', type: 'button', onclick: () => openSheet(project) },
+    cover(project),
+    el('span', { class: 'hero-body' },
+      el('span', { class: 'label' }, 'ปลั๊กอินแนะนำวันนี้'),
+      el('span', { class: 'hero-title' }, thumb(project), el('h2', {}, project.name)),
+      el('p', {}, project.summary),
+      el('span', { class: 'hero-action' }, 'ดูรายละเอียดและดาวน์โหลด'),
+    ),
+  );
+}
+
+const sectionHead = (title, href) =>
+  el('div', { class: 'section-head' }, el('h2', {}, title), href && el('a', { href }, 'ดูทั้งหมด'));
+
+function homeView() {
+  const hero = el('div', {}, el('ul', {}, skeletons(1)));
+  const popular = el('ul', { class: 'cards' }, skeletons(4));
+  const updated = el('ul', { class: 'cards' }, skeletons(4));
+
+  const fill = async (sort, list, onItems) => {
+    try {
+      const data = await api.search({ type: 'server', sort });
+      if (!data.items.length) list.replaceChildren(emptyState('ยังไม่มีรายการ'));
+      else list.replaceChildren(...data.items.slice(0, 6).map((item) => projectCard(item)));
+      onItems?.(data.items);
+    } catch (error) {
+      list.replaceChildren(emptyState(error.message, 'ลองอีกครั้ง', () => fill(sort, list, onItems)));
+      onItems?.([]);
+    }
+  };
+
+  fill('popular', popular, (items) => hero.replaceChildren(...(items.length ? [heroCard(items)] : [])));
+  fill('updated', updated);
+
+  return {
+    el: el('div', { class: 'view' },
+      el('div', {}, el('p', { class: 'date' }, longDate.format(new Date())), el('h1', {}, greeting())),
+      hero,
+      el('section', { class: 'section' },
+        sectionHead('เลือกตามหัวข้อ', buildHash('/browse')),
+        el('div', { class: 'topic-grid' },
+          TOPICS.server.map((t) =>
+            el('a', { class: 'topic-card', href: buildHash('/browse', { type: 'server', topic: t.id }) },
+              el('h3', {}, t.label), el('span', {}, t.hint))),
+        ),
+      ),
+      el('section', { class: 'section' }, sectionHead('ยอดนิยม', buildHash('/browse', { sort: 'popular' })), popular),
+      el('section', { class: 'section' }, sectionHead('อัปเดตล่าสุด', buildHash('/browse', { sort: 'updated' })), updated),
+      el('p', { class: 'date' }, 'ข้อมูลจาก Modrinth เว็บนี้ไม่เกี่ยวข้องกับ Mojang, Microsoft หรือ Modrinth'),
+    ),
+  };
+}
+
+/* ============================================================
+ * [VIEW] หน้า "สำรวจ"  (#/browse)  ค้นหาและฟิลเตอร์
+ * ============================================================ */
+const DEFAULTS = { type: 'server', topic: '', version: '', loader: '', sort: 'popular', q: '' };
+
+function browseView(initialParams) {
+  let filters = { ...DEFAULTS };
+  let page = 1;
+  let controller = null;
+  let typingTimer = null;
+
+  // เปลี่ยนฟิลเตอร์ = เปลี่ยน URL แล้ว router จะเรียก update() ให้
+  const setFilters = (changes, { replace = false } = {}) => {
+    const next = { ...filters, ...changes };
+    const clean = Object.fromEntries(Object.entries(next).filter(([key, value]) => value !== DEFAULTS[key]));
+    const hash = buildHash('/browse', clean);
+    if (replace) {
+      history.replaceState(null, '', hash);
+      update(parseHash().params);
+    } else {
+      location.hash = hash;
+    }
+  };
+
+  const typeTabs = choiceGroup({
+    label: 'ประเภท', className: 'segments', itemClass: '',
+    options: TYPES.map((t) => ({ id: t.id, text: t.label })),
+    onChange: (type) => setFilters({ type, topic: '', loader: '' }), // ตัวกรองเดิมใช้กับประเภทใหม่ไม่ได้
+  });
+
+  const searchBox = el('input', {
+    class: 'search', type: 'search', placeholder: 'ค้นหาชื่อหรือคำอธิบาย', 'aria-label': 'ค้นหา', maxlength: 100,
+    // รอให้หยุดพิมพ์ก่อนค่อยค้นหา
+    oninput: () => {
+      clearTimeout(typingTimer);
+      typingTimer = setTimeout(() => setFilters({ q: searchBox.value.trim() }, { replace: true }), 400);
+    },
+  });
+
+  const topicSlot = el('div');
+  const selectSlot = el('div', { class: 'fields' });
+  const count = el('p', { class: 'result-count', role: 'status' });
+  const results = el('ul', { class: 'cards' });
+  const footer = el('div', { class: 'section' });
+
+  // วาดฟิลเตอร์ให้ตรงกับประเภทที่เลือก
+  function renderFilters() {
+    const type = TYPES.find((t) => t.id === filters.type);
+    typeTabs.set(filters.type);
+    if (searchBox.value.trim() !== filters.q) searchBox.value = filters.q;
+
+    const topics = choiceGroup({
+      label: 'หัวข้อ', className: 'chips', itemClass: 'chip',
+      options: [{ id: '', text: 'ทุกหัวข้อ' }, ...TOPICS[type.id].map((t) => ({ id: t.id, text: t.label }))],
+      onChange: (value) => setFilters({ topic: value }),
+    });
+    topics.set(filters.topic);
+    const scroll = topicSlot.firstElementChild?.scrollLeft || 0;
+    topicSlot.replaceChildren(topics.el);
+    topics.el.scrollLeft = scroll;
+
+    selectSlot.replaceChildren(...[
+      selectField('เวอร์ชันเกม', versionOptions(), filters.version, (version) => setFilters({ version })),
+      selectField('ซอฟต์แวร์', loaderOptions(type.id), filters.loader, (loader) => setFilters({ loader })),
+      selectField('เรียงตาม', SORTS.map((s) => [s.id, s.label]), filters.sort, (sort) => setFilters({ sort })),
+    ].filter(Boolean));
+  }
+
+  // โหลดผลค้นหา  (append = ต่อท้ายของเดิม)
+  async function load(append = false) {
+    controller?.abort();
+    controller = new AbortController();
+    const { signal } = controller;
+    const target = append ? page + 1 : 1;
+
+    footer.replaceChildren();
+    if (append) {
+      footer.replaceChildren(el('p', { class: 'result-count load-more' }, 'กำลังโหลด…'));
+    } else {
+      count.textContent = 'กำลังค้นหา…';
+      results.replaceChildren(...skeletons(8));
+    }
+
+    try {
+      const data = await api.search(filters, target, signal);
+      if (signal.aborted) return;
+      page = target;
+      const cards = data.items.map((item) => projectCard(item, filters));
+      if (append) results.append(...cards);
+      else results.replaceChildren(...cards);
+
+      count.textContent = data.total ? `พบประมาณ ${formatCount(data.total)} รายการ` : '';
+      footer.replaceChildren();
+      if (!results.children.length) {
+        footer.replaceChildren(emptyState('ไม่พบรายการที่ตรงกับตัวกรอง', 'ล้างตัวกรอง',
+          () => setFilters({ ...DEFAULTS, type: filters.type })));
+      } else if (data.hasMore) {
+        footer.replaceChildren(
+          el('button', { class: 'button ghost load-more', type: 'button', onclick: () => load(true) }, 'โหลดเพิ่ม'));
+      }
+    } catch (error) {
+      if (signal.aborted) return;
+      if (!append) results.replaceChildren();
+      count.textContent = '';
+      footer.replaceChildren(emptyState(error.message, 'ลองอีกครั้ง', () => load(append)));
+    }
+  }
+
+  // รับพารามิเตอร์ใหม่จาก URL
+  function update(params) {
+    const next = { ...DEFAULTS };
+    for (const key of Object.keys(DEFAULTS)) if (params[key]) next[key] = params[key];
+    if (!TYPES.some((t) => t.id === next.type)) next.type = DEFAULTS.type;
+    if (!SORTS.some((s) => s.id === next.sort)) next.sort = DEFAULTS.sort;
+    filters = next;
+    renderFilters();
+    load();
+  }
+
+  const root = el('div', { class: 'view' },
+    el('h1', {}, 'สำรวจ'),
+    el('div', { class: 'filters' }, typeTabs.el, searchBox, topicSlot, selectSlot),
+    el('section', { class: 'section' }, count, results, footer),
+  );
+  update(initialParams);
+
+  return {
+    el: root,
+    update,
+    destroy() {
+      clearTimeout(typingTimer);
+      controller?.abort();
+    },
+  };
+}
+
+/* ============================================================
+ * [VIEW] หน้า "ที่บันทึก"  (#/saved)
+ * ============================================================ */
+function savedView() {
+  const results = el('ul', { class: 'cards' });
+  const footer = el('div');
+  let latest = 0; // กันผลเก่ามาทับผลใหม่
+
+  async function load() {
+    const ticket = ++latest;
+    const ids = savedStore.list();
+    footer.replaceChildren();
+
+    if (!ids.length) {
+      results.replaceChildren();
+      footer.replaceChildren(emptyState('ยังไม่มีรายการที่บันทึก กดไอคอนที่คั่นหนังสือในหน้ารายละเอียดเพื่อเก็บไว้',
+        'ไปสำรวจ', () => { location.hash = '#/browse'; }));
+      return;
+    }
+
+    results.replaceChildren(...skeletons(Math.min(ids.length, 6)));
+    try {
+      const items = await api.projects(ids);
+      if (ticket !== latest) return;
+      items.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)); // ล่าสุดอยู่บน
+      results.replaceChildren(...items.map((p) => projectCard(p)));
+    } catch (error) {
+      if (ticket !== latest) return;
+      results.replaceChildren();
+      footer.replaceChildren(emptyState(error.message, 'ลองอีกครั้ง', load));
+    }
+  }
+
+  const unsubscribe = savedStore.subscribe(load);
+  load();
+
+  return {
+    el: el('div', { class: 'view' },
+      el('div', {}, el('h1', {}, 'ที่บันทึก'), el('p', { class: 'date' }, 'เก็บไว้ในเบราว์เซอร์นี้เท่านั้น')),
+      results,
+      footer,
+    ),
+    destroy: unsubscribe,
+  };
+}
+
+/* ============================================================
+ * [BOOT] ธีม → เมนู → รายการเวอร์ชันเกม → router
+ * ============================================================ */
+function initTheme(button) {
+  const KEY = 'pluginshelf.theme';
+  const system = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  const apply = (theme) => { document.documentElement.dataset.theme = theme; };
+  apply(readStorage(KEY, system));
+  button.append(icon('moon'));
+  button.addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    apply(next);
+    writeStorage(KEY, next);
+  });
+}
+
+async function boot() {
+  const outlet = document.getElementById('view');
+  const nav = document.getElementById('nav');
+  const NAV = [
+    { path: '/', label: 'วันนี้', icon: 'today' },
+    { path: '/browse', label: 'สำรวจ', icon: 'search' },
+    { path: '/saved', label: 'ที่บันทึก', icon: 'bookmark' },
+  ];
+
+  initTheme(document.getElementById('theme-toggle'));
+  nav.replaceChildren(...NAV.map((item) => el('a', { href: `#${item.path}` }, icon(item.icon), item.label)));
+  outlet.replaceChildren(el('ul', { class: 'cards' }, skeletons(4)));
+
+  try {
+    gameVersions = await api.gameVersions();
+  } catch (error) {
+    console.warn('ใช้รายการเวอร์ชันสำรอง:', error.message);
+  }
+
+  startRouter(
+    { '/': homeView, '/browse': browseView, '/saved': savedView },
+    outlet,
+    // ไฮไลต์เมนูของหน้าปัจจุบัน
+    (path) => {
+      for (const link of nav.children) {
+        if (link.getAttribute('href') === `#${path}`) link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
+      }
+    },
+  );
+}
+
+// แสดงเว็บไซต์หลังผู้เข้าชมยอมรับเงื่อนไขเท่านั้น
+function initLicenseGate() {
+  const KEY = 'alexis.license.accepted.v1';
+  const gate = document.getElementById('license-gate');
+  const check = document.getElementById('license-check');
+  const accept = document.getElementById('license-accept');
+  const decline = document.getElementById('license-decline');
+
+  if (localStorage.getItem(KEY) === 'yes') {
+    gate.hidden = true;
+    boot();
+    return;
+  }
+
+  document.body.style.overflow = 'hidden';
+  check.addEventListener('change', () => {
+    accept.disabled = !check.checked;
+  });
+
+  accept.addEventListener('click', () => {
+    if (!check.checked) return;
+    localStorage.setItem(KEY, 'yes');
+    gate.hidden = true;
+    document.body.style.overflow = '';
+    boot();
+  });
+
+  decline.addEventListener('click', () => {
+    gate.querySelector('.license-panel').replaceChildren(
+      el('h1', {}, 'ไม่สามารถเข้าชมเว็บไซต์ได้'),
+      el('p', {}, 'คุณยังไม่ได้ยอมรับเงื่อนไขการใช้งาน สามารถปิดหน้านี้ได้'),
+    );
+  });
+}
+
+initLicenseGate();
+</script>
+</body>
+</html>
